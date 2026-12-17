@@ -17,6 +17,8 @@ final class AudioManager: NSObject, ObservableObject {
     private var interruptionObserver: NSObjectProtocol?
     private var meterTimer: Timer?
     private var fadeTimer: Timer?
+    private var autoStopTimer: Timer?
+    var onAlarmAutoStopped: (() -> Void)?
     private var fadeCurrentStep: Int = 0
     private var fadeTotalSteps: Int = 22
     private var fadeStartVolume: Float = 0.1
@@ -250,7 +252,8 @@ final class AudioManager: NSObject, ObservableObject {
         fadeIn: Bool,
         loop: Bool,
         isAlarm: Bool,
-        haptics: Bool
+        haptics: Bool,
+        autoStopAfter: TimeInterval? = nil
     ) {
         stopPlayback()
         configureAudioSessionForPlayback()
@@ -265,7 +268,8 @@ final class AudioManager: NSObject, ObservableObject {
             let avPlayer = try AVAudioPlayer(contentsOf: url)
             avPlayer.delegate = self
             avPlayer.isMeteringEnabled = true
-            avPlayer.numberOfLoops = loop ? -1 : 0
+            let shouldLoop = loop || (autoStopAfter != nil)
+            avPlayer.numberOfLoops = shouldLoop ? -1 : 0
             let targetVol = max(0.0, min(1.0, volume))
             avPlayer.volume = fadeIn ? min(0.15, targetVol) : targetVol
             avPlayer.prepareToPlay()
@@ -279,6 +283,18 @@ final class AudioManager: NSObject, ObservableObject {
                 startFadeIn(targetVolume: targetVol, duration: 2.2)
             }
             startMetering()
+
+            if let limit = autoStopAfter, limit > 0 {
+                let timer = Timer.scheduledTimer(withTimeInterval: limit, repeats: false) { [weak self] _ in
+                    Task { @MainActor in
+                        guard let self else { return }
+                        self.stopPlayback()
+                        self.onAlarmAutoStopped?()
+                    }
+                }
+                RunLoop.main.add(timer, forMode: .common)
+                self.autoStopTimer = timer
+            }
 
             if haptics {
                 let generator = UINotificationFeedbackGenerator()
@@ -297,6 +313,8 @@ final class AudioManager: NSObject, ObservableObject {
     }
 
     func stopPlayback() {
+        autoStopTimer?.invalidate()
+        autoStopTimer = nil
         fadeTimer?.invalidate()
         fadeTimer = nil
         meterTimer?.invalidate()

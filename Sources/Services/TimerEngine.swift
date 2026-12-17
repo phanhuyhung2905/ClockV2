@@ -63,6 +63,9 @@ final class TimerEngine: ObservableObject {
             self.settings = ClockSettings()
         }
         self.remainingSeconds = self.settings.studyMinutes * 60
+        self.audioManager.onAlarmAutoStopped = { [weak self] in
+            self?.isRinging = false
+        }
     }
 
     // MARK: - Computed Properties
@@ -302,13 +305,17 @@ final class TimerEngine: ObservableObject {
 
             let soundID = finishedPhase == .study ? settings.studyEndSoundID : settings.restEndSoundID
             isRinging = true
+            let autoStopLimit: TimeInterval? = settings.autoStopAlarmEnabled
+                ? TimeInterval(max(3, settings.alarmRingDurationSeconds))
+                : nil
             audioManager.playSound(
                 soundID: soundID,
                 volume: settings.alarmVolume,
                 fadeIn: settings.fadeInAlarm,
-                loop: settings.loopAlarmUntilDismissed,
+                loop: settings.autoStopAlarmEnabled ? true : settings.loopAlarmUntilDismissed,
                 isAlarm: true,
-                haptics: settings.enableHaptics
+                haptics: settings.enableHaptics,
+                autoStopAfter: autoStopLimit
             )
 
             // If running in background via Keep-Alive, also light up Lock Screen with a visual banner

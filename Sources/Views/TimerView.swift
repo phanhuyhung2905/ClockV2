@@ -104,7 +104,9 @@ struct TimerView: View {
                     .symbolEffect(.bounce.byLayer, options: .repeating)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Báo thức đang kêu!")
+                    Text(engine.settings.autoStopAlarmEnabled
+                         ? "Báo thức đang kêu (tự tắt sau \(engine.settings.alarmRingDurationSeconds)s)"
+                         : "Báo thức đang kêu!")
                         .font(.subheadline.bold())
                         .foregroundStyle(.white)
                     Text(engine.statusBannerMessage ?? "Chuyển sang pha mới")

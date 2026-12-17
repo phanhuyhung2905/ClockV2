@@ -188,12 +188,74 @@ struct SoundVolumeView: View {
 
                 // Alarm Behavior Toggles
                 VStack(spacing: 12) {
-                    Toggle("Tăng dần âm lượng (Fade-in êm dịu)", isOn: $engine.settings.fadeInAlarm)
-                        .font(.subheadline)
-                        .foregroundStyle(.white)
-                        .tint(.cyan)
+                    Toggle(isOn: $engine.settings.autoStopAlarmEnabled) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Tự tắt chuông sau thời gian cài đặt")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.white)
+                            Text(engine.settings.autoStopAlarmEnabled
+                                 ? "Chuông chỉ kêu đúng \(engine.settings.alarmRingDurationSeconds) giây rồi tự động tắt"
+                                 : "Kêu cho tới khi bạn tự bấm tắt")
+                                .font(.caption2)
+                                .foregroundStyle(.white.opacity(0.65))
+                        }
+                    }
+                    .tint(.cyan)
 
-                    Toggle("Lặp chuông cho tới khi bấm tắt", isOn: $engine.settings.loopAlarmUntilDismissed)
+                    if engine.settings.autoStopAlarmEnabled {
+                        VStack(spacing: 10) {
+                            HStack {
+                                Text("Thời gian kêu báo thức")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.white.opacity(0.8))
+                                Spacer()
+                                Text("\(engine.settings.alarmRingDurationSeconds) giây")
+                                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.cyan)
+                            }
+
+                            Slider(
+                                value: Binding(
+                                    get: { Double(engine.settings.alarmRingDurationSeconds) },
+                                    set: { engine.settings.alarmRingDurationSeconds = Int($0.rounded()) }
+                                ),
+                                in: 5...120,
+                                step: 1
+                            )
+                            .tint(.cyan)
+
+                            HStack(spacing: 8) {
+                                ForEach([5, 15, 30, 60], id: \.self) { sec in
+                                    let selected = (engine.settings.alarmRingDurationSeconds == sec)
+                                    Button {
+                                        engine.settings.alarmRingDurationSeconds = sec
+                                    } label: {
+                                        Text("\(sec)s")
+                                            .font(.caption.bold())
+                                            .foregroundStyle(selected ? .black : .white.opacity(0.85))
+                                            .frame(maxWidth: .infinity)
+                                            .padding(.vertical, 7)
+                                            .background(selected ? Color.cyan : Color.white.opacity(0.08), in: Capsule())
+                                    }
+                                    .buttonStyle(GlassPressStyle())
+                                }
+                            }
+                        }
+                        .padding(12)
+                        .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .strokeBorder(Color.cyan.opacity(0.28), lineWidth: 0.9)
+                        )
+                    } else {
+                        Toggle("Lặp chuông cho tới khi bấm tắt", isOn: $engine.settings.loopAlarmUntilDismissed)
+                            .font(.subheadline)
+                            .foregroundStyle(.white)
+                            .tint(.cyan)
+                    }
+
+                    Toggle("Tăng dần âm lượng (Fade-in êm dịu)", isOn: $engine.settings.fadeInAlarm)
                         .font(.subheadline)
                         .foregroundStyle(.white)
                         .tint(.cyan)

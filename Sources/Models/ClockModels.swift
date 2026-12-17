@@ -107,6 +107,8 @@ struct ClockSettings: Codable {
     var restEndSoundID: String = "builtin_cyber_pulse"
     var alarmVolume: Float = 0.85
     var fadeInAlarm: Bool = true
+    var autoStopAlarmEnabled: Bool = true
+    var alarmRingDurationSeconds: Int = 15
     var loopAlarmUntilDismissed: Bool = true
     var enableHaptics: Bool = true
     var scheduledStartEnabled: Bool = false
@@ -127,6 +129,8 @@ struct ClockSettings: Codable {
         restEndSoundID = try c.decodeIfPresent(String.self, forKey: .restEndSoundID) ?? "builtin_cyber_pulse"
         alarmVolume = try c.decodeIfPresent(Float.self, forKey: .alarmVolume) ?? 0.85
         fadeInAlarm = try c.decodeIfPresent(Bool.self, forKey: .fadeInAlarm) ?? true
+        autoStopAlarmEnabled = try c.decodeIfPresent(Bool.self, forKey: .autoStopAlarmEnabled) ?? true
+        alarmRingDurationSeconds = try c.decodeIfPresent(Int.self, forKey: .alarmRingDurationSeconds) ?? 15
         loopAlarmUntilDismissed = try c.decodeIfPresent(Bool.self, forKey: .loopAlarmUntilDismissed) ?? true
         enableHaptics = try c.decodeIfPresent(Bool.self, forKey: .enableHaptics) ?? true
         scheduledStartEnabled = try c.decodeIfPresent(Bool.self, forKey: .scheduledStartEnabled) ?? false
