@@ -201,9 +201,11 @@ struct TimerView: View {
                             .font(.caption.weight(.medium))
                             .foregroundStyle(accent)
 
-                        Text(engine.isRunning ? "Đang tính giờ tự động" : (engine.isPaused ? "Đã tạm dừng" : "Chạm Bắt Đầu"))
+                        Text(engine.isRunning
+                             ? (engine.settings.enableBackgroundKeepAlive ? "Chạy ngầm · Thoát app vẫn đếm" : "Đang tính giờ tự động")
+                             : (engine.isPaused ? "Đã tạm dừng" : "Chạm Bắt Đầu"))
                             .font(.caption2)
-                            .foregroundStyle(.white.opacity(0.55))
+                            .foregroundStyle(engine.isRunning && engine.settings.enableBackgroundKeepAlive ? accent.opacity(0.9) : .white.opacity(0.55))
                     }
                 }
                 .frame(width: 248, height: 248)
@@ -409,6 +411,25 @@ struct TimerView: View {
                     }
                 }
                 .tint(accent)
+
+                Divider().overlay(Color.white.opacity(0.12))
+
+                Toggle(isOn: $engine.settings.enableBackgroundKeepAlive) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "waveform.path.ecg")
+                                .font(.caption.bold())
+                                .foregroundStyle(.green)
+                            Text("Chạy ngầm liên tục (Keep-Alive)")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.white)
+                        }
+                        Text("Thoát app hay khóa màn hình vẫn chạy & kêu đúng chuông tùy chỉnh (không tắt nhạc đang nghe)")
+                            .font(.caption2)
+                            .foregroundStyle(.white.opacity(0.62))
+                    }
+                }
+                .tint(.green)
             }
         }
     }

@@ -20,6 +20,8 @@ struct MenuSettingsView: View {
 
                 notificationPermissionCard
 
+                backgroundKeepAliveCard
+
                 dataManagementCard
 
                 Spacer(minLength: 96)
@@ -185,6 +187,32 @@ struct MenuSettingsView: View {
                     .background(Color.orange, in: Capsule())
                 }
             }
+        }
+    }
+
+    // MARK: - Background Keep-Alive Card
+
+    private var backgroundKeepAliveCard: some View {
+        LiquidGlassCard(cornerRadius: 24, padding: 16, accent: engine.settings.enableBackgroundKeepAlive ? .green : .white) {
+            Toggle(isOn: $engine.settings.enableBackgroundKeepAlive) {
+                HStack(spacing: 12) {
+                    Image(systemName: "bolt.horizontal.circle.fill")
+                        .font(.title2)
+                        .foregroundStyle(engine.settings.enableBackgroundKeepAlive ? .green : .white.opacity(0.5))
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Chế độ chạy ngầm liên tục")
+                            .font(.subheadline.bold())
+                            .foregroundStyle(.white)
+                        Text(engine.settings.enableBackgroundKeepAlive
+                             ? "Đã bật — Thoát ra vẫn chạy 25-5, phát chuông tự tải & dự phòng 30 chu kỳ thông báo"
+                             : "Đang tắt — Chỉ dùng thông báo hệ thống khi thoát app")
+                            .font(.caption2)
+                            .foregroundStyle(.white.opacity(0.68))
+                    }
+                }
+            }
+            .tint(.green)
         }
     }
 

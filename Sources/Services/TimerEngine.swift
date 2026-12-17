@@ -10,6 +10,14 @@ final class TimerEngine: ObservableObject {
             if !isRunning && !isPaused {
                 remainingSeconds = durationForPhase(currentPhase)
             }
+            if isRunning {
+                if settings.enableBackgroundKeepAlive {
+                    audioManager.startBackgroundKeepAlive()
+                } else {
+                    audioManager.stopBackgroundKeepAlive()
+                }
+                scheduleCurrentPhaseNotification()
+            }
             if settings.scheduledStartEnabled {
                 scheduleAutoStartIfNeeded()
             } else {
@@ -128,6 +136,12 @@ final class TimerEngine: ObservableObject {
         lastTickDate = now
         phaseEndDate = now.addingTimeInterval(TimeInterval(remainingSeconds))
 
+        if settings.enableBackgroundKeepAlive {
+            audioManager.startBackgroundKeepAlive()
+        } else {
+            audioManager.stopBackgroundKeepAlive()
+        }
+
         scheduleCurrentPhaseNotification()
         startTicker()
         triggerLightHaptic()
@@ -143,6 +157,7 @@ final class TimerEngine: ObservableObject {
         lastTickDate = nil
         tickTimer?.invalidate()
         tickTimer = nil
+        audioManager.stopBackgroundKeepAlive()
         notificationManager.cancelTimerNotifications()
         statsStore.save()
         triggerLightHaptic()
@@ -151,6 +166,7 @@ final class TimerEngine: ObservableObject {
 
     func resetSession() {
         stopRingingOnly()
+        audioManager.stopBackgroundKeepAlive()
         tickTimer?.invalidate()
         tickTimer = nil
         isRunning = false
@@ -205,6 +221,9 @@ final class TimerEngine: ObservableObject {
     func handleSceneDidEnterBackground() {
         statsStore.save()
         if isRunning {
+            if settings.enableBackgroundKeepAlive {
+                audioManager.startBackgroundKeepAlive()
+            }
             scheduleCurrentPhaseNotification()
         }
     }
@@ -278,6 +297,9 @@ final class TimerEngine: ObservableObject {
 
         // Play alarm sound if not catching up stale past phases
         if !wasBackgroundCatchUp {
+            // Cancel fallback notification for this phase immediately so iOS sound does not double-ring
+            notificationManager.cancelTimerNotifications()
+
             let soundID = finishedPhase == .study ? settings.studyEndSoundID : settings.restEndSoundID
             isRinging = true
             audioManager.playSound(
@@ -288,6 +310,14 @@ final class TimerEngine: ObservableObject {
                 isAlarm: true,
                 haptics: settings.enableHaptics
             )
+
+            // If running in background via Keep-Alive, also light up Lock Screen with a visual banner
+            if UIApplication.shared.applicationState != .active {
+                notificationManager.sendImmediateVisualBanner(
+                    finishedPhase: finishedPhase,
+                    completedCycles: completedCyclesInSession
+                )
+            }
         }
 
         // Check if target finite cycles reached after finishing rest (or last study)
@@ -301,6 +331,7 @@ final class TimerEngine: ObservableObject {
             currentPhase = .study
             remainingSeconds = durationForPhase(.study)
             statusBannerMessage = "Hoàn thành toàn bộ \(settings.targetCycles) chu kỳ học!"
+            audioManager.stopBackgroundKeepAlive()
             notificationManager.cancelTimerNotifications()
             statsStore.save()
             return
@@ -322,6 +353,9 @@ final class TimerEngine: ObservableObject {
             isPaused = false
             lastTickDate = now
             phaseEndDate = now.addingTimeInterval(TimeInterval(remainingSeconds))
+            if settings.enableBackgroundKeepAlive {
+                audioManager.startBackgroundKeepAlive()
+            }
             scheduleCurrentPhaseNotification()
             if tickTimer == nil {
                 startTicker()
@@ -333,17 +367,29 @@ final class TimerEngine: ObservableObject {
             lastTickDate = nil
             tickTimer?.invalidate()
             tickTimer = nil
+            audioManager.stopBackgroundKeepAlive()
             notificationManager.cancelTimerNotifications()
         }
     }
 
     private func scheduleCurrentPhaseNotification() {
-        let soundID = currentPhase == .study ? settings.studyEndSoundID : settings.restEndSoundID
-        let notifSound = audioManager.notificationSoundFileName(for: soundID)
-        notificationManager.schedulePhaseEndNotification(
-            phase: currentPhase,
-            inSeconds: TimeInterval(remainingSeconds),
-            soundFileName: notifSound
+        let studySound = audioManager.notificationSoundFileName(for: settings.studyEndSoundID)
+        let restSound = audioManager.notificationSoundFileName(for: settings.restEndSoundID)
+        // Add tiny 1.5s fallback offset when Keep-Alive is active so live audio cancels it before double-ringing,
+        // while still firing reliably if the user swipes up to force-quit the app.
+        let safetyOffset: TimeInterval = settings.enableBackgroundKeepAlive ? 1.5 : 0.0
+        notificationManager.scheduleUpcomingCycleNotifications(
+            startingPhase: currentPhase,
+            remainingInCurrentPhase: remainingSeconds,
+            studyDuration: durationForPhase(.study),
+            restDuration: durationForPhase(.rest),
+            autoContinue: settings.autoContinue,
+            infiniteCycles: settings.infiniteCycles,
+            completedCycles: completedCyclesInSession,
+            targetCycles: settings.targetCycles,
+            studySoundFileName: studySound,
+            restSoundFileName: restSound,
+            keepAliveSafetyOffset: safetyOffset
         )
     }
 

@@ -7,10 +7,14 @@ final class AudioManager: NSObject, ObservableObject {
     @Published private(set) var customSounds: [AlarmSoundItem] = []
     @Published private(set) var playingSoundID: String? = nil
     @Published private(set) var isAlarmPlaying: Bool = false
+    @Published private(set) var isBackgroundKeepAliveActive: Bool = false
     @Published private(set) var currentMeterLevel: Float = 0.0
     @Published var lastErrorMessage: String? = nil
 
     private var player: AVAudioPlayer?
+    private var keepAlivePlayer: AVAudioPlayer?
+    private var shouldMaintainKeepAlive: Bool = false
+    private var interruptionObserver: NSObjectProtocol?
     private var meterTimer: Timer?
     private var fadeTimer: Timer?
     private var fadeCurrentStep: Int = 0
@@ -28,6 +32,73 @@ final class AudioManager: NSObject, ObservableObject {
         loadCustomSoundsMetadata()
         ensureDirectoriesExist()
         syncBuiltInSoundsToLibrary()
+        observeAudioInterruptions()
+    }
+
+    deinit {
+        if let observer = interruptionObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    }
+
+    private func observeAudioInterruptions() {
+        interruptionObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let info = notification.userInfo,
+                  let typeVal = info[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  let type = AVAudioSession.InterruptionType(rawValue: typeVal) else {
+                return
+            }
+            if type == .ended {
+                Task { @MainActor in
+                    guard let self, self.shouldMaintainKeepAlive else { return }
+                    self.startBackgroundKeepAlive()
+                }
+            }
+        }
+    }
+
+    // MARK: - Background Keep-Alive (Runs Timer & Custom Alarms When App Exits / Screen Locks)
+
+    func startBackgroundKeepAlive() {
+        shouldMaintainKeepAlive = true
+        configureAudioSessionForPlayback()
+
+        if let existing = keepAlivePlayer, existing.isPlaying {
+            isBackgroundKeepAliveActive = true
+            return
+        }
+
+        let url = Bundle.main.url(forResource: "silence_keepalive", withExtension: "wav")
+            ?? Bundle.main.url(forResource: "silence_keepalive", withExtension: "wav", subdirectory: "Sounds")
+
+        guard let keepAliveURL = url else {
+            isBackgroundKeepAliveActive = false
+            return
+        }
+
+        do {
+            let silentPlayer = try AVAudioPlayer(contentsOf: keepAliveURL)
+            silentPlayer.numberOfLoops = -1
+            silentPlayer.volume = 0.01 // Pure digital zero PCM samples; inaudible while keeping iOS audio session active
+            silentPlayer.prepareToPlay()
+            if silentPlayer.play() {
+                keepAlivePlayer = silentPlayer
+                isBackgroundKeepAliveActive = true
+            }
+        } catch {
+            isBackgroundKeepAliveActive = false
+        }
+    }
+
+    func stopBackgroundKeepAlive() {
+        shouldMaintainKeepAlive = false
+        keepAlivePlayer?.stop()
+        keepAlivePlayer = nil
+        isBackgroundKeepAliveActive = false
     }
 
     // MARK: - Directories

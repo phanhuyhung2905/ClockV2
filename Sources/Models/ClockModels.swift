@@ -102,6 +102,7 @@ struct ClockSettings: Codable {
     var targetCycles: Int = 4
     var infiniteCycles: Bool = true
     var autoContinue: Bool = true
+    var enableBackgroundKeepAlive: Bool = true
     var studyEndSoundID: String = "builtin_crystal_chime"
     var restEndSoundID: String = "builtin_cyber_pulse"
     var alarmVolume: Float = 0.85
@@ -111,6 +112,27 @@ struct ClockSettings: Codable {
     var scheduledStartEnabled: Bool = false
     var scheduledHour: Int = 20
     var scheduledMinute: Int = 0
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        studyMinutes = try c.decodeIfPresent(Int.self, forKey: .studyMinutes) ?? 25
+        restMinutes = try c.decodeIfPresent(Int.self, forKey: .restMinutes) ?? 5
+        targetCycles = try c.decodeIfPresent(Int.self, forKey: .targetCycles) ?? 4
+        infiniteCycles = try c.decodeIfPresent(Bool.self, forKey: .infiniteCycles) ?? true
+        autoContinue = try c.decodeIfPresent(Bool.self, forKey: .autoContinue) ?? true
+        enableBackgroundKeepAlive = try c.decodeIfPresent(Bool.self, forKey: .enableBackgroundKeepAlive) ?? true
+        studyEndSoundID = try c.decodeIfPresent(String.self, forKey: .studyEndSoundID) ?? "builtin_crystal_chime"
+        restEndSoundID = try c.decodeIfPresent(String.self, forKey: .restEndSoundID) ?? "builtin_cyber_pulse"
+        alarmVolume = try c.decodeIfPresent(Float.self, forKey: .alarmVolume) ?? 0.85
+        fadeInAlarm = try c.decodeIfPresent(Bool.self, forKey: .fadeInAlarm) ?? true
+        loopAlarmUntilDismissed = try c.decodeIfPresent(Bool.self, forKey: .loopAlarmUntilDismissed) ?? true
+        enableHaptics = try c.decodeIfPresent(Bool.self, forKey: .enableHaptics) ?? true
+        scheduledStartEnabled = try c.decodeIfPresent(Bool.self, forKey: .scheduledStartEnabled) ?? false
+        scheduledHour = try c.decodeIfPresent(Int.self, forKey: .scheduledHour) ?? 20
+        scheduledMinute = try c.decodeIfPresent(Int.self, forKey: .scheduledMinute) ?? 0
+    }
 }
 
 // MARK: - Daily Study Record
